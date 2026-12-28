@@ -17,10 +17,20 @@ from texconv import REC69, _pack565
 from shape import bank
 
 
-def load_png(path, alpha_mode=None):
-    """RGBA uint8 array. alpha_mode from TextureAlpha.overrides.json: 'opaque' drops the alpha."""
+def game_size(length):
+    """The size the Xbox can draw: 4, 8, 16 and so on. Others become the next one up, as 36 becomes 64."""
+    return max(4, 1 << (length - 1).bit_length())
+
+
+def load_png(path, alpha_mode=None, fit=False):
+    """RGBA uint8 array. alpha_mode from TextureAlpha.overrides.json: 'opaque' drops the alpha.
+    fit: resizes a picture of a size the Xbox can't draw."""
     from PIL import Image
-    a = np.array(Image.open(path).convert('RGBA'))
+    picture = Image.open(path).convert('RGBA')
+    size = tuple(game_size(length) for length in picture.size)
+    if fit and size != picture.size:
+        picture = picture.resize(size, Image.LANCZOS)
+    a = np.array(picture)
     if alpha_mode == 'opaque':
         a[..., 3] = 255
     return a

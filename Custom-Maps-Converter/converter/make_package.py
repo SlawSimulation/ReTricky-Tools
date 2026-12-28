@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Builds an OpenTricky map package (mods\\maps\\<folder>\\).
+"""Builds a map package for ReTricky and OpenTricky (mods\\maps\\<folder>\\).
 
 From the map's own export (the .snowknife.zip: <map>/Patches.json, Models.json, Textures/...), built
 straight for the Xbox from the player's own game (lib/nc_package.py):
 
-    make_package.py --auto <out maps folder> --xbox <disc image, or folder with gari.big> <map>.snowknife.zip
+    make_package.py --auto <out maps folder> [--xbox <ReTricky's folder, disc image, or folder with gari.big>]
+                    [--no-run-out] <map>.snowknife.zip
+
+With ReTricky's folder, the map goes into its mods/maps instead of <out maps folder>. If the map has no
+ground behind its finish line, some is added (lib/run_out.py), unless --no-run-out is given.
 
 From Slopesmith's "Snowknife - Mod Manager" export (the .snowknife file, a
 zip: ModInfo.json + payload/course/data/models/<venue>.*, the PS2 course):
@@ -18,7 +22,7 @@ or from Snowknife's output already unzipped (the older form):
                     --xsf-donor <retail .xsf> [build_course options]
 
 The course is converted with the stem "custom": the game loads it in place of
-the venue the player picks it on (custommaps.c). The map's details come from
+the venue the player picks it on. The map's details come from
 Slopesmith.json (--meta, or the export folder's), else from ModInfo.json
 (Name, Author, Description, Version). Its preview: "preview", else
 "titleImage", else the first of "screenshots", else preview.png; it is
@@ -82,29 +86,41 @@ def write_package(out, meta, read_file, build):
 
 
 
-def xbox_dir(path):
-    """--xbox: the game's files. A folder holding gari.big (or gari.big itself), a folder of the extracted game,
-    or the SSX Tricky Xbox disc image (.iso). When the folder given has no gari.big, the disc image OpenTricky is
-    set up with (settings.ini [Game] DiscImage) is used. Only ever read."""
+def find_files(path):
+    """The game's course files, only ever read, and ReTricky's mods/maps if that is where they are.
+    --xbox can be a folder holding gari.big (or gari.big itself), ReTricky's folder, a folder of the
+    extracted game or the disc image. Without one, the game is looked for (lib/game_folder.py)."""
     sys.path.insert(0, os.path.join(here, '..', 'lib'))
-    from gamedisc import find_disc_from_settings
-    p = os.path.dirname(path) if path.lower().endswith('.big') else path
-    if os.path.isdir(p) and os.path.isfile(os.path.join(p, 'gari.big')):
-        return p
-    if os.path.isfile(p) or (os.path.isdir(p) and (os.path.isdir(os.path.join(p, 'data')) or os.path.isdir(os.path.join(p, 'game', 'data')))):
-        return p
-    disc = find_disc_from_settings(here)
-    if disc:
-        print('game files: ' + disc)
-        return disc
-    sys.exit('The game\'s files were not found. Either start OpenTricky once and choose your SSX Tricky disc image\n'
-             '(it is remembered in settings.ini), or copy gari.big and snow.big from the game\'s data\\models folder into:\n  ' + path)
+    import game_folder
+    if path and path.lower().endswith('.big'):
+        path = os.path.dirname(path)
+    usable = path and (os.path.isfile(path) or os.path.isfile(os.path.join(path, 'gari.big')) or
+                       any(os.path.isdir(os.path.join(path, *sub)) for sub in (['data'], ['game-data', 'data'], ['game', 'data'])))
+    game = path if usable else game_folder.find_game(os.path.join(here, '..'))
+    if not game:
+        sys.exit('Your game was not found. Put the converter\'s folder inside your ReTricky folder and try again,\n'
+                 'or run it again and choose ReTricky\'s folder or your disc image when it asks.')
+    print('game files: ' + os.path.abspath(game))
+    if game_folder.is_retricky(game):
+        return os.path.join(game, 'game-data', 'data', 'models'), os.path.join(game, 'mods', 'maps')
+    return game, None
 
 
-def from_export(zpath, maps, xdir):
+def say_props(logic):
+    if logic['bodies_added']:
+        print('props that can be knocked over: %d shapes and weights read from other courses' % logic['bodies_added'])
+    if logic['missing_courses']:
+        print('note: %s not found, so props from there have no weight'
+              % ', '.join(course + '.big' for course in logic['missing_courses']))
+    if logic['kept_still']:
+        print('note: %d props have no weight or size, so they stay in place when hit' % logic['kept_still'])
+
+
+def from_export(zpath, maps, xdir, run_out=True):
     """The map's .snowknife.zip -> package, built directly (lib/nc_package.py)."""
     sys.path.insert(0, os.path.join(here, '..', 'lib')); sys.path.insert(0, here)
     import nc_package
+    from run_out import add_run_out
     zf = zipfile.ZipFile(zpath)
     pj = [n for n in zf.namelist() if n.lower().endswith('patches.json') and n.count('/') <= 1]
     if not pj:
@@ -125,21 +141,29 @@ def from_export(zpath, maps, xdir):
             try: return open(os.path.join(tmp, *rel.split('/')), 'rb').read()
             except OSError: return None
 
+        if run_out:
+            print(add_run_out(tmp))
+
+        # Built before anything is written, so that a failed conversion leaves the maps folder as it was.
+        rep = {}
+        data, _ = nc_package.build_big(tmp, xdir, 'custom', rep)
+        print('course built in %ss: %d textures, sky from %s' % (rep.get('seconds'), rep.get('textures', 0), rep.get('sky')))
+        say_props(rep['logic'])
+
         def build(big):
-            rep = {}
-            data, _ = nc_package.build_big(tmp, xdir, 'custom', rep)
-            open(big, 'wb').write(data)
-            print('course built in %ss: %d textures, sky from %s' % (rep.get('seconds'), rep.get('textures', 0), rep.get('sky')))
+            with open(big, 'wb') as f: f.write(data)
         write_package(os.path.join(maps, safe_folder(name)), meta, read_file, build)
 
 
 if len(sys.argv) > 1 and sys.argv[1] == '--auto':
-    # convert-map.cmd: --auto <maps> --xbox <game models folder> <dropped files...>: each file's role from its content
+    # convert-map.cmd: --auto <maps> [--xbox <the game>] <dropped files...>: each file's role from its content
     ap = argparse.ArgumentParser()
-    ap.add_argument('--auto', required=True); ap.add_argument('--xbox', required=True)
+    ap.add_argument('--auto', required=True); ap.add_argument('--xbox')
+    ap.add_argument('--no-run-out', action='store_true')
     ap.add_argument('files', nargs='+')
     a = ap.parse_args()
-    xdir = xbox_dir(a.xbox)
+    xdir, maps = find_files(a.xbox)
+    maps = maps or a.auto
     pkg = export = None
     for f in a.files:
         if not (os.path.isfile(f) and zipfile.is_zipfile(f)):
@@ -149,14 +173,14 @@ if len(sys.argv) > 1 and sys.argv[1] == '--auto':
         elif any(re.match(r'(?i)^payload/course/data/models/[^/]+\.ssf$', x) for x in n): pkg = f
         else: sys.exit('neither a map export nor a Mod Manager course: ' + f)
     if export:
-        from_export(export, a.auto, xdir)
+        from_export(export, maps, xdir, not a.no_run_out)
         sys.exit(0)
     if not pkg:
         sys.exit('no map among the files: drop the map\'s .snowknife.zip (Slopesmith export)')
     sys.path.insert(0, os.path.join(here, '..', 'lib')); import nc_package
     donor = os.path.join(tempfile.mkdtemp(), 'gari.big')
     open(donor, 'wb').write(nc_package.CourseFiles(xdir).read('gari'))
-    sys.argv = [sys.argv[0], pkg, a.auto, '--xsf-donor', donor]
+    sys.argv = [sys.argv[0], pkg, maps, '--xsf-donor', donor]
 
 if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]) and zipfile.is_zipfile(sys.argv[1]):
     # ---- From the Mod Manager export (.snowknife) ----

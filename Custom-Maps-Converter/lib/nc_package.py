@@ -63,7 +63,8 @@ def build_big(export_dir,xbox_source,stem='custom',report=None):
     out={'.xbd':xbd,'.ltg':convert_ltg(ltg_ps2,order),'.map':g('.map')}
     # course logic
     models=json.load(open(E('Models.json')))['Models']; materials=json.load(open(E('Materials.json')))['Materials']
-    ssf,info=nc_ssfgen.build(export_dir,g('.xsf'),g('.map'),models,materials); rep['logic']=info
+    read_logic=lambda course: big_members(src_files.read(course)).get(course+'.xsf') if src_files.has(course) else None
+    ssf,info=nc_ssfgen.build(export_dir,g('.xsf'),g('.map'),models,materials,read_logic=read_logic); rep['logic']=info
     xsf,nfix=sanitize_collision(convert_ssf(ssf,g('.xsf')[8:12])); xsf,nop=sanitize_object_properties(xsf)
     if info.get('start_lights'): xsf,nsl=retarget_instance_effects(xsf,*info['start_lights']); rep['start_lights_retargeted']=nsl
     out['.xsf']=xsf; rep['collision_faces_fixed']=nfix; rep['physics_props_fixed']=nop
@@ -82,7 +83,7 @@ def build_big(export_dir,xbox_source,stem='custom',report=None):
     for name,s in slots.items():
         try:
             img=grey_page() if name==nc_texslots.UNTEXTURED else nc_textures.load_png(
-                E(os.path.join('Textures',name)),alpha.get(name))
+                E(os.path.join('Textures',name)),alpha.get(name),fit=True)
         except FileNotFoundError:
             print(f'warning: export is missing Textures/{name}; using the missing-texture checker')
             img=missing_texture_page()

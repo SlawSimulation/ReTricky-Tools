@@ -31,7 +31,7 @@ class GameDisc:
     def _scan_folder(self):
         root = self.path
         if not os.path.isdir(os.path.join(root, "data")):
-            for sub in ("game_files", "game"):
+            for sub in ("game-data", "game_files", "game"):
                 if os.path.isdir(os.path.join(root, sub, "data")):
                     root = os.path.join(root, sub)
                     break

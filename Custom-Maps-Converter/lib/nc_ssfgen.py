@@ -6,9 +6,12 @@ CourseCollision.Repair -> CourseStartLights.Retarget), on the binary file direct
     attached effect slots/graphs appended;
   * per-instance object properties, collision models and instance-state table: rebuilt for every instance,
     Garibaldi's (hidden, except the start-area markers) then the export's, deduplicated as SSFGenerate does;
-  * spline table: the export's splines."""
+  * spline table: the export's splines;
+  * physics bodies the export's props have on other courses: added after Garibaldi's (prop_bodies.py). A prop an
+    effect would move that has no body stays where it is: the game crashes on it otherwise."""
 import struct, os, re, json, math, numpy as np
 import nc_ssf, nc_effects
+from prop_bodies import ImportedBodies, course_of
 from mapfile import map_instances
 f32=np.float32
 
@@ -52,11 +55,13 @@ def compile_effects(doc,R_effects,R_slots,R_functions,n_splines):
         return any(pred(n) for n in graph.get('nodes') or [])
     uvs=lambda n:n.get('mainType')==0 and ((n.get('payload') or {}).get('type0') or {}).get('SubType') in (10,19)
     mover=lambda n:n.get('mainType')==2 and ((n.get('payload') or {}).get('type2') or {}).get('SubType')==1 or n.get('mainType')==25
-    def compile_nodes(gid,graph):
+    moves=lambda n:n.get('mainType')==0 and ((n.get('payload') or {}).get('type0') or {}).get('SubType')==0   # falls or rolls
+    def compile_nodes(gid,graph,still):
         out=[]
         if has(graph,lambda n:n.get('mainType')==2 and ((n.get('payload') or {}).get('type2') or {}).get('SubType')==1):
             raise ValueError(f'{gid}: spline-mover effects are not supported yet')
         for n in graph.get('nodes') or []:
+            if still and moves(n): continue
             mt=n['mainType']; p=json.loads(json.dumps(n['payload'])); refs=n.get('references') or {}
             for k,v in refs.items():
                 if v is not None and k!='spline': raise ValueError(f'{gid}: node references {k} (hops/teleports/calls) not supported yet')
@@ -68,20 +73,23 @@ def compile_effects(doc,R_effects,R_slots,R_functions,n_splines):
             e={'MainType':mt}; e.update({k:_strip(v) for k,v in p.items() if v is not None})
             out.append(nc_effects.encode(e))
         return out
-    def add_graph(gid):
-        if gid in gidx: return gidx[gid]
-        effects.append(compile_nodes(gid,graphs[gid])); gidx[gid]=len(effects)-1; return gidx[gid]
+    def add_graph(gid,still):
+        key=(gid,still and has(graphs[gid],moves))
+        if key in gidx: return gidx[key]
+        nodes=compile_nodes(gid,graphs[gid],key[1])
+        if key[1] and not nodes: gidx[key]=-1; return -1
+        effects.append(nodes); gidx[key]=len(effects)-1; return gidx[key]
     keys=['persistent','collision','slot3','slot4','trigger','slot6','slot7']
-    def add_slot(sid):
-        if sid in sidx: return sidx[sid]
+    def add_slot(sid,still=False):
+        if (sid,still) in sidx: return sidx[sid,still]
         slot=next(s for s in doc['slots'] if s.get('id')==sid); c=slot.get('circumstances') or {}
-        vals=[]; w=dict(slot=None,uvs=False,coll=False)
+        vals=[]; w=dict(slot=None,uvs=False,coll=False,moves=False,still=lambda:add_slot(sid,True)['slot'])
         for k in keys:
-            g=c.get(k); vals.append(add_graph(g) if g else -1)
+            g=c.get(k); vals.append(add_graph(g,still) if g else -1)
             if g:
                 if k=='collision': w['coll']=True
-                w['uvs']|=has(graphs[g],uvs)
-        slots.append(struct.pack('<7i',*vals)); w['slot']=len(slots)-1; sidx[sid]=w; return w
+                w['uvs']|=has(graphs[g],uvs); w['moves']|=has(graphs[g],moves)
+        slots.append(struct.pack('<7i',*vals)); w['slot']=len(slots)-1; sidx[sid,still]=w; return w
     for a in att:
         if a.get('enabled') is False: continue
         groups=[g for g in baked.get(a['target']['id']) or [] if g]
@@ -107,7 +115,8 @@ def load_collision_obj(path):
         if 0<=na<len(N): n=N[na]
         else:
             P=lambda k:np.array(V[k][:3],f32); u=P(b)-P(a); w=P(c)-P(a); cr=np.cross(u,w).astype(f32)
-            l=f32(math.sqrt(float(f32(cr[0]*cr[0]+cr[1]*cr[1]+cr[2]*cr[2])))); n=tuple(cr/l)+(f32(0),)
+            l=f32(math.sqrt(float(f32(cr[0]*cr[0]+cr[1]*cr[1]+cr[2]*cr[2]))))
+            with np.errstate(invalid='ignore'): n=tuple(cr/l)+(f32(0),)   # a face without an area: sanitize_collision replaces it
         norms.append(n); idx+=[a,b,c]
     return idx,np.array(V,'<f4').tobytes(),np.array(norms,'<f4').tobytes()
 
@@ -134,12 +143,9 @@ def repair(models):
 # ---------------------------------------------------------------- the build
 START_LIGHT=re.compile(r'^(?:(?:Prop(?:Ghost)?|Model(?:Solid)?|Import(?:Solid)?)_\d+_)?Mdl_StartLights(?:_\d+)?$',re.I)
 
-def same_course(src,target='TRICKY_GARI'):
-    p=src.split(':')
-    return len(p)>=3 and p[0] in ('asset1','asset2') and p[2].upper()==target
-
-def build(export_dir,retail_xsf,retail_map,models,materials,repair_collision=False,retarget_start_lights=False):
-    """Defaults reproduce the build already tested in game; the conversion step then fixes collision faces and
+def build(export_dir,retail_xsf,retail_map,models,materials,repair_collision=False,retarget_start_lights=False,read_logic=lambda course:None):
+    """read_logic(course): the .xsf of another course, or None.
+    Defaults reproduce the build already tested in game; the conversion step then fixes collision faces and
     retargets the start lights (ssfconv). repair_collision/retarget_start_lights = newer Snowknife behaviour."""
     R=nc_ssf.SSF(retail_xsf); names=map_instances(retail_map)
     E=lambda n:os.path.join(export_dir,n)
@@ -154,13 +160,15 @@ def build(export_dir,retail_xsf,retail_map,models,materials,repair_collision=Fal
         if lvl:
             for g in (ext.get('bakedGroups') or {}).get(pid) or []:
                 if g: phys_src[sanitize_group(g)]=lvl
-    rows=retail_rows(R,names)
+    rows=retail_rows(R,names); bodies=ImportedBodies(read_logic,len(R.physics)); kept_still=0
     for k,I in enumerate(inst):
         name=I.get('InstanceName','')
         w=wiring.get(name)
         fx=w['slot'] if w else -1; uv=w['uvs'] if w else bool(I.get('UVScroll'))
         phys=I.get('PhysicsIndex',-1)
-        if phys>=0 and name in phys_src and not same_course(phys_src[name]): phys=-1
+        if phys>=0 and name in phys_src and course_of(phys_src[name])!='gari': phys=bodies.number_of(phys_src[name],phys)
+        if w and w['moves'] and not (I.get('CollsionMode')==3 and 0<=phys<len(R.physics)+len(bodies.added)):
+            fx=w['still'](); kept_still+=1
         rows.append(dict(U0=I.get('U0',0),Bounce=I.get('PlayerBounceAmmount',0),U2=I.get('U2',0),Visable=I.get('Visable',False),
             PlayerCollision=I.get('PlayerCollision',False),PlayerBounce=I.get('PlayerBounce',False),U241=I.get('Unknown241',False),
             UVScroll=uv if w else bool(I.get('UVScroll')),Surface=I.get('SurfaceType',0),Mode=I.get('CollsionMode',0),Fx=fx,U8=I.get('U8',0),
@@ -194,7 +202,7 @@ def build(export_dir,retail_xsf,retail_map,models,materials,repair_collision=Fal
     out=[]
     for r,fl,ci in props:
         mode,phys=r['Mode'],r['Physics']
-        missing=mode==3 and not (0<=phys<len(R.physics)); lost=mode==1 and 0<=ci<len(coll) and not coll[ci]
+        missing=mode==3 and not (0<=phys<len(R.physics)+len(bodies.added)); lost=mode==1 and 0<=ci<len(coll) and not coll[ci]
         if repair_collision and (missing or lost): mode,phys,ci=2,-1,-1
         idx=phys if mode==3 else ci
         out.append(struct.pack('<ffHHihhhh',float(f32(r['U0'])),float(f32(r['Bounce'])),r['U2']&0xFFFF,fl,r['Surface'],mode,idx,r['Fx'],r['U8']))
@@ -224,7 +232,8 @@ def build(export_dir,retail_xsf,retail_map,models,materials,repair_collision=Fal
                 new.append((raw,lst))
             functions=new
     S=nc_ssf.SSF(); S.u1,S.u2,S.u3=1966592,1053952,0.006
-    S.slots=slots; S.physics=R.physics; S.collision=coll; S.effects=effects; S.functions=functions
+    S.slots=slots; S.physics=R.physics+bodies.added; S.collision=coll; S.effects=effects; S.functions=functions
     S.props=out; S.states=states
     S.splines=[struct.pack('<hhI',(s.get('U0') or 1),(s.get('U1') or 1),s.get('SplineStyle',0)&0xFFFFFFFF) for s in splines]
-    return S.write(),dict(effect_slots=len(slots),effects=len(effects),collision=len(coll),object_properties=len(out),start_lights=retarget)
+    return S.write(),dict(effect_slots=len(slots),effects=len(effects),collision=len(coll),object_properties=len(out),start_lights=retarget,
+        bodies_added=len(bodies.added),missing_courses=sorted(bodies.missing_courses),kept_still=kept_still)
