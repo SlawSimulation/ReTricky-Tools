@@ -1,8 +1,8 @@
-name: Release OpenTricky Map Converter
+name: Release ReTricky Map Converter
 
 # A release: push a tag map-converter-v<version> (for example map-converter-v1.0), or run this
 # workflow by hand from the Actions tab with a version. It packs the
-# Custom-Maps-Converter folder into OpenTricky-Custom-Maps-Converter-<version>.zip and publishes it as a
+# Custom-Maps-Converter folder into ReTricky-Custom-Maps-Converter-<version>.zip and publishes it as a
 # GitHub release.
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
       - name: Pack the tool
         run: |
           if [ -n "${{ inputs.version }}" ]; then VERSION="${{ inputs.version }}"; else VERSION="${GITHUB_REF_NAME#map-converter-v}"; fi
-          NAME="OpenTricky-Custom-Maps-Converter-$VERSION"
+          NAME="ReTricky-Custom-Maps-Converter-$VERSION"
           mkdir -p "dist/$NAME"
           cp -r Custom-Maps-Converter/. "dist/$NAME/"
           find "dist/$NAME" -name __pycache__ -type d -prune -exec rm -rf {} +
@@ -42,4 +42,4 @@ jobs:
         run: |
           TAG="map-converter-v$VERSION"
           gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" \
-            --title "OpenTricky Map Converter $VERSION" --generate-notes
+            --title "ReTricky Map Converter $VERSION" --generate-notes

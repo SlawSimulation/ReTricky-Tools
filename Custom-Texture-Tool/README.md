@@ -1,6 +1,6 @@
 # Texture mods for OpenTricky
 
-Part of **OpenTricky Tools**. This is the **texture tool**: it opens the textures of your own SSX Tricky disc, lets you export them to edit, imports your edited pictures and saves them as a **texture package** that OpenTricky reads from `mods\skins`, `mods\boards`, `mods\ui` or `mods\packs`. A package can be one outfit or board, or a **pack** of many (all of a rider's boards, or outfits, boards and UI together) in one folder with one `texture.json`. Nothing on the disc is changed.
+Part of **ReTricky Tools**. This is the **texture tool**: it opens the textures of your own SSX Tricky disc, lets you export them to edit, imports your edited pictures and saves them as a **texture package** that OpenTricky reads from `mods\skins`, `mods\boards`, `mods\ui` or `mods\packs`. A package can be one outfit or board, or a **pack** of many (all of a rider's boards, or outfits, boards and UI together) in one folder with one `texture.json`. Nothing on the disc is changed.
 
 Rest the mouse on any button of the tool to see what it does.
 

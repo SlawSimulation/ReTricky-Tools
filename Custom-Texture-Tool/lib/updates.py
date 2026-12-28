@@ -1,6 +1,6 @@
 """Checking for a new version of the texture tool, and installing it.
 
-Releases are published on GitHub (SlawSimulation/OpenTricky-Tools) with tags
+Releases are published on GitHub (SlawSimulation/ReTricky-Tools) with tags
 texture-tool-v<version>, each with the tool's folder as a zip. A released
 copy of the tool has a version.txt (written by the release workflow); a copy
 without one (a git checkout) is a development copy: it is never checked or
@@ -15,7 +15,7 @@ import tempfile
 import urllib.request
 import zipfile
 
-REPOSITORY = "SlawSimulation/OpenTricky-Tools"
+REPOSITORY = "SlawSimulation/ReTricky-Tools"
 TAG_PREFIX = "texture-tool-v"
 RELEASES_API = "https://api.github.com/repos/%s/releases?per_page=50" % REPOSITORY
 RELEASES_PAGE = "https://github.com/%s/releases" % REPOSITORY
@@ -47,7 +47,7 @@ def is_newer(latest, current):
 
 
 def _get(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "OpenTricky-Texture-Tool",
+    request = urllib.request.Request(url, headers={"User-Agent": "ReTricky-Texture-Tool",
                                                    "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
         return response.read()
@@ -87,7 +87,7 @@ def install(release, tool_dir):
             zipfile.ZipFile(io.BytesIO(data)).extractall(tmp)
         except zipfile.BadZipFile:
             raise UpdateError("the download is not a zip file")
-        # The zip holds one folder (OpenTricky-Custom-Texture-Tool-<version>\).
+        # The zip holds one folder (ReTricky-Custom-Texture-Tool-<version>\).
         entries = os.listdir(tmp)
         root = os.path.join(tmp, entries[0]) if len(entries) == 1 and os.path.isdir(
             os.path.join(tmp, entries[0])) else tmp

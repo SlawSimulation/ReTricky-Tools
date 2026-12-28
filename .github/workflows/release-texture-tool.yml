@@ -1,8 +1,8 @@
-name: Release OpenTricky Texture Tool
+name: Release ReTricky Texture Tool
 
 # A release: push a tag texture-tool-v<version> (for example texture-tool-v1.0), or run this
 # workflow by hand from the Actions tab with a version. It packs the
-# Custom-Texture-Tool folder into OpenTricky-Custom-Texture-Tool-<version>.zip and publishes it as a
+# Custom-Texture-Tool folder into ReTricky-Custom-Texture-Tool-<version>.zip and publishes it as a
 # GitHub release.
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
       - name: Pack the tool
         run: |
           if [ -n "${{ inputs.version }}" ]; then VERSION="${{ inputs.version }}"; else VERSION="${GITHUB_REF_NAME#texture-tool-v}"; fi
-          NAME="OpenTricky-Custom-Texture-Tool-$VERSION"
+          NAME="ReTricky-Custom-Texture-Tool-$VERSION"
           mkdir -p "dist/$NAME"
           cp -r Custom-Texture-Tool/. "dist/$NAME/"
           find "dist/$NAME" -name __pycache__ -type d -prune -exec rm -rf {} +
@@ -44,4 +44,4 @@ jobs:
         run: |
           TAG="texture-tool-v$VERSION"
           gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" \
-            --title "OpenTricky Texture Tool $VERSION" --generate-notes
+            --title "ReTricky Texture Tool $VERSION" --generate-notes
