@@ -1,10 +1,10 @@
-<img width="902" height="226" alt="Community Modding Tools" src="https://github.com/user-attachments/assets/428264b2-c914-46af-952e-f54e959aa7a1" />
+<img width="902" height="226" alt="Community Modding Tools" src="https://github.com/user-attachments/assets/51fd96f5-e6e8-478a-ac9f-e1e3ddb0579b" />
 
-Standalone modding tools for ReTricky and [OpenTricky](https://github.com/GiZcesi/OpenTricky), which bring SSX Tricky to the PC. Each tool is its own folder and its own download.
+Standalone modding tools for [ReTricky](https://github.com/reBIG-dev/TrickyHUB), which bring Custom Assets to the SSX Tricky. Each tool is its own folder and its own download.
 
 | Tool | What it does | Download |
 |---|---|---|
-| [Map Converter](Custom-Maps-Converter) | Turns a map made in [Slopesmith](https://github.com/swax/OpenSlope) into a custom map ReTricky and OpenTricky can race (`mods\maps`). | [Releases](../../releases) (`ReTricky-Custom-Maps-Converter-<version>.zip`) |
+| [Map Converter](Custom-Maps-Converter) | Turns a map made in [Slopesmith](https://github.com/swax/OpenSlope) into a custom map ReTricky can race (`mods\maps`). | [Releases](../../releases) (`ReTricky-Custom-Maps-Converter-<version>.zip`) |
 | [Texture Tool](Custom-Texture-Tool) | Unpacks the game's .xsh textures to edit, repacks your pictures into texture packages (`mods\skins`, `mods\boards`, `mods\ui`, `mods\packs`), with a 3D viewer of the riders and boards. | [Releases](../../releases) (`ReTricky-Custom-Texture-Tool-<version>.zip`) |
 
 Both read your own SSX Tricky (USA) Xbox disc image and never change it. No game files are included. Each tool's folder has its README with the full guide.
