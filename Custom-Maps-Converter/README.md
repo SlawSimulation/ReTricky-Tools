@@ -102,3 +102,7 @@ While you race a custom map, the results screen shows that map's own records. Be
 
 - A Snowknife "Mod Manager" export (`.snowknife`) also still converts, through `converter/build_course.py`, if one is dropped instead.
 - The course building is a port of [Snowknife](https://github.com/swax/OpenSlope) and [SSX-Library](https://github.com/swax/SSX-Library) (both GPL-3.0); the comments in `lib/nc_*.py` name the parts each one follows.
+
+## Licence
+
+The map converter is under the GNU General Public License, version 3 ([LICENSE](LICENSE)), like the Snowknife and SSX-Library code that it is a port of.

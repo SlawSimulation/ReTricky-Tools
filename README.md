@@ -1,6 +1,6 @@
 <img width="902" height="226" alt="Community Modding Tools" src="https://github.com/user-attachments/assets/51fd96f5-e6e8-478a-ac9f-e1e3ddb0579b" />
 
-Standalone modding tools for [ReTricky](https://github.com/reBIG-dev/TrickyHUB), which bring Custom Assets to the SSX Tricky. Each tool is its own folder and its own download.
+Standalone modding tools for [ReTricky](https://github.com/reBIG-dev/ReTricky), which bring Custom Assets to the SSX Tricky. Each tool is its own folder and its own download.
 
 | Tool | What it does | Download |
 |---|---|---|
